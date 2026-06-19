@@ -24,12 +24,76 @@ An AI-powered early warning system that:
 | PDF | WeasyPrint |
 
 ## Architecture
+
+### Three-Tier Architecture
+
 ```
-dashboard/    → React app (Vite, TypeScript, Leaflet)
-ingest/       → Go ingestion service (worker pool)
-ml/           → Django ML API (CDI engine, notification system)
-scripts/      → run.sh, verify.sh
+┌─────────────────────────────────────────────────────────────┐
+│               PRESENTATION TIER (Port 3000)                 │
+│                  React + Vite + TypeScript                   │
+│  ┌─────────┐  ┌─────────────┐  ┌──────────┐  ┌──────────┐ │
+│  │ MapView │  │DistrictDetail│  │ AlertPanel│  │CDITrend  │ │
+│  │(Leaflet)│  │(SHAP bar)   │  │(Realtime) │  │(Recharts)│ │
+│  └────┬────┘  └──────┬──────┘  └─────┬────┘  └─────┬────┘ │
+│  ┌────┴────┐  ┌──────┴──────┐  ┌─────┴────┐  ┌─────┴────┐ │
+│  │Notifs   │  │History      │  │Header    │  │Layout    │ │
+│  │(PDF mgmt)│  │(Snapshot   │  │(logo, WS)│  │(tabs,    │ │
+│  │         │  │ replay)    │  │          │  │ themes)  │ │
+│  └─────────┘  └────────────┘  └──────────┘  └──────────┘ │
+│              ▲                               ▲            │
+└──────────────┼───────────────────────────────┼────────────┘
+               │ REST API (/api/v1/*)          │ WebSocket
+               ▼                               ▼
+┌─────────────────────────────────────────────────────────────┐
+│              APPLICATION TIER (Port 8000)                   │
+│                  Django 5 + DRF + scikit-learn               │
+│  ┌──────────────┐  ┌────────────────┐  ┌──────────────────┐│
+│  │  CDI Engine  │  │ Notification   │  │  Snapshot Engine ││
+│  │  RF+XGB+LR   │  │ System         │  │  (daily state)   ││
+│  ├──────────────┤  ├────────────────┤  ├──────────────────┤│
+│  │  SHAP        │  │  PDF Generator │  │  API Endpoints   ││
+│  │  Explainer   │  │  (WeasyPrint)  │  │  (7 endpoints)   ││
+│  └──────┬───────┘  └──────┬─────────┘  └────────┬─────────┘│
+└─────────┼─────────────────┼──────────────────────┼──────────┘
+          │ ORM             │                      │
+          ▼                 ▼                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│                 DATA TIER (Port 5432 / 8080)                 │
+│          PostgreSQL / SQLite + Go Ingest Service             │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌─────────────┐ │
+│  │CDIRecords│  │ Alerts   │  │CDISnapshot│  │Notification │ │
+│  │(CDI per  │  │ (alert   │  │(daily JSON│  │+ Recipient  │ │
+│  │ district)│  │  history)│  │ snapshots)│  │ (PDF+contacts││
+│  └──────────┘  └──────────┘  └──────────┘  └─────────────┘ │
+│  ┌─────────────────────────────────────────────────────────┐│
+│  │  Go Ingest Service (Port 8080)                          ││
+│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐               ││
+│  │  │WorkerPool│ │Cron      │ │Fetchers  │               ││
+│  │  │(5 gorout)│ │(6h/24h) │ │(AgMarknet│               ││
+│  │  └──────────┘ └──────────┘ │ IMD NASA)│               ││
+│  │                            └──────────┘               ││
+│  └─────────────────────────────────────────────────────────┘│
+└─────────────────────────────────────────────────────────────┘
 ```
+
+### Data Flow
+
+1. **Data Ingestion** — Go service fetches govt APIs (AgMarknet, IMD, NASA) via 5-goroutine worker pool on cron schedule
+2. **CDI Computation** — Django ML API fetches metrics, runs ensemble model, computes SHAP values, stores CDIRecords
+3. **Dashboard Visualization** — React polls REST API, renders Leaflet heatmap, displays SHAP breakdown
+4. **Notification Pipeline** — Click "Send" → Django renders A4 PDF via WeasyPrint → saves to MEDIA_ROOT → creates Notification record
+5. **History Snapshots** — Daily snapshots serialize full CDI + alerts state → stored in CDISnapshot → replay any date
+6. **Real-time Alerts** — Go polls every 15s → WebSocket push → Dashboard AlertPanel updates live
+
+### Dual-Stack Design
+
+| Concern | Go (ingest/) | Python (ml/) |
+|---------|-------------|--------------|
+| Data Fetching | 5 goroutines, 15s polling | N/A |
+| ML / AI | N/A | scikit-learn, XGBoost, SHAP |
+| PDF Generation | N/A | WeasyPrint (Django template) |
+| Concurrency | Native goroutines + channels | Celery (optional) |
+| Scheduling | Cron (native Go) | APScheduler / Celery Beat |
 
 ## Quick Start
 ```bash
