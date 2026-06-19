@@ -25,61 +25,112 @@ An AI-powered early warning system that:
 
 ## Architecture
 
-### Three-Tier Architecture
+### 5-Layer System Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│               PRESENTATION TIER (Port 3000)                 │
-│                  React + Vite + TypeScript                   │
-│  ┌─────────┐  ┌─────────────┐  ┌──────────┐  ┌──────────┐ │
-│  │ MapView │  │DistrictDetail│  │ AlertPanel│  │CDITrend  │ │
-│  │(Leaflet)│  │(SHAP bar)   │  │(Realtime) │  │(Recharts)│ │
-│  └────┬────┘  └──────┬──────┘  └─────┬────┘  └─────┬────┘ │
-│  ┌────┴────┐  ┌──────┴──────┐  ┌─────┴────┐  ┌─────┴────┐ │
-│  │Notifs   │  │History      │  │Header    │  │Layout    │ │
-│  │(PDF mgmt)│  │(Snapshot   │  │(logo, WS)│  │(tabs,    │ │
-│  │         │  │ replay)    │  │          │  │ themes)  │ │
-│  └─────────┘  └────────────┘  └──────────┘  └──────────┘ │
-│              ▲                               ▲            │
-└──────────────┼───────────────────────────────┼────────────┘
-               │ REST API (/api/v1/*)          │ WebSocket
-               ▼                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│              APPLICATION TIER (Port 8000)                   │
-│                  Django 5 + DRF + scikit-learn               │
-│  ┌──────────────┐  ┌────────────────┐  ┌──────────────────┐│
-│  │  CDI Engine  │  │ Notification   │  │  Snapshot Engine ││
-│  │  RF+XGB+LR   │  │ System         │  │  (daily state)   ││
-│  ├──────────────┤  ├────────────────┤  ├──────────────────┤│
-│  │  SHAP        │  │  PDF Generator │  │  API Endpoints   ││
-│  │  Explainer   │  │  (WeasyPrint)  │  │  (7 endpoints)   ││
-│  └──────┬───────┘  └──────┬─────────┘  └────────┬─────────┘│
-└─────────┼─────────────────┼──────────────────────┼──────────┘
-          │ ORM             │                      │
-          ▼                 ▼                      ▼
-┌─────────────────────────────────────────────────────────────┐
-│                 DATA TIER (Port 5432 / 8080)                 │
-│          PostgreSQL / SQLite + Go Ingest Service             │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌─────────────┐ │
-│  │CDIRecords│  │ Alerts   │  │CDISnapshot│  │Notification │ │
-│  │(CDI per  │  │ (alert   │  │(daily JSON│  │+ Recipient  │ │
-│  │ district)│  │  history)│  │ snapshots)│  │ (PDF+contacts││
-│  └──────────┘  └──────────┘  └──────────┘  └─────────────┘ │
-│  ┌─────────────────────────────────────────────────────────┐│
-│  │  Go Ingest Service (Port 8080)                          ││
-│  │  ┌──────────┐ ┌──────────┐ ┌──────────┐               ││
-│  │  │WorkerPool│ │Cron      │ │Fetchers  │               ││
-│  │  │(5 gorout)│ │(6h/24h) │ │(AgMarknet│               ││
-│  │  └──────────┘ └──────────┘ │ IMD NASA)│               ││
-│  │                            └──────────┘               ││
-│  └─────────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────┐
+│                 LAYER 1 — REACT DASHBOARD (Port 3000)                    │
+│                                                                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌────────────┐ │
+│  │   MapView    │  │DistrictDetail│  │  CDITrend    │  │AlertPanel  │ │
+│  │  (Leaflet)   │  │(SHAP bar)    │  │  (Recharts)  │  │(Realtime)  │ │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘  └─────┬──────┘ │
+│  ┌──────┴───────┐  ┌──────┴───────┐  ┌──────┴───────┐  ┌─────┴──────┐ │
+│  │ Notifications│  │   History    │  │   Header     │  │   Layout   │ │
+│  │ (PDF mgmt)   │  │(snap replay) │  │(logo, WS)    │  │(tabs,dark) │ │
+│  └──────────────┘  └──────────────┘  └──────────────┘  └────────────┘ │
+└───────────────────────────────────┬─────────────────────────────────────┘
+                                    │
+                        ┌───────────┴───────────┐
+                        │   REST API (JSON)      │
+                        │   /api/v1/cdi/*        │
+                        │   /api/v1/notifications │
+                        │   /api/v1/snapshots/*  │
+                        └───────────┬───────────┘
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                  LAYER 2 — DJANGO ML API (Port 8000)                    │
+│                                                                         │
+│  ┌────────────────────┐  ┌────────────────────┐  ┌───────────────────┐ │
+│  │    CDI Engine      │  │  SHAP Explainer    │  │  Feature Pipeline │ │
+│  │  Ensemble Model    │  │  Feature Contrib.  │  │  Price Volatility │ │
+│  │  RF + XGBoost + LR │  │  Waterfall Chart   │  │  Rainfall Dev.    │ │
+│  └─────────┬──────────┘  └─────────┬──────────┘  │  NDVI Anomaly     │ │
+│  ┌─────────┴──────────┐  ┌─────────┴──────────┐  │  Groundwater Dep. │ │
+│  │  Notification Sys. │  │  Snapshot Engine   │  │  Debt Exposure    │ │
+│  │  PDF (WeasyPrint)  │  │  Daily JSON State  │  │  Historical Base  │ │
+│  └─────────┬──────────┘  └─────────┬──────────┘  └───────────────────┘ │
+│  ┌─────────┴──────────┐  ┌─────────┴──────────┐                         │
+│  │  DRF REST Views    │  │  Celery Workers    │                         │
+│  │  7 API Endpoints   │  │  (async inference) │                         │
+│  └────────────────────┘  └────────────────────┘                         │
+└───────────────────────────────────┬─────────────────────────────────────┘
+                                    │
+                        ┌───────────┴───────────┐
+                        │   Django ORM / SQL    │
+                        └───────────┬───────────┘
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│               LAYER 3 — POSTGRESQL + TIMESCALEDB (Port 5432)            │
+│                                                                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  ┌────────────┐ │
+│  │ Crop Prices  │  │ Weather Data │  │ Suicide      │  │ Groundwater│ │
+│  │ (hypertable) │  │ (hypertable) │  │ History (dim)│  │ (hypertable)│ │
+│  ├──────────────┤  ├──────────────┤  ├──────────────┤  ├────────────┤ │
+│  │NDVI Index    │  │Loan Default  │  │ CDI Scores   │  │ Alerts     │ │
+│  │(hypertable)  │  │(hypertable)  │  │ (hypertable) │  │ (hypertable)│ │
+│  └──────────────┘  └──────────────┘  └──────────────┘  └────────────┘ │
+│  TimescaleDB: auto-partitioned by time, continuous aggregates,          │
+│  compression policies for efficient storage                             │
+└───────────────────────────────────┬─────────────────────────────────────┘
+                                    │
+                        ┌───────────┴───────────┐
+                        │   Read by ML API      │
+                        │   Written by Go Ingest│
+                        └───────────┬───────────┘
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                  LAYER 4 — GO INGESTION (Port 8080)                     │
+│                                                                         │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────────────────────┐ │
+│  │AgMarknet │  │  IMD API │  │  NASA    │  │ India Data Portal     │ │
+│  │ Fetcher  │  │ Fetcher  │  │ MODIS    │  │ Loan Default Fetch    │ │
+│  │          │  │          │  │ Fetcher  │  │                       │ │
+│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └───────────┬───────────┘ │
+│       │             │             │                     │              │
+│       └─────────────┴─────────────┴─────────────────────┘              │
+│                      │  5-goroutine worker pool                        │
+│              ┌───────┴───────┐                                         │
+│              │  Go Router    │  (Chi/Gin) + Cron Scheduler             │
+│              │  (6h/24h)     │  + WebSocket Broadcaster                │
+│              └───────┬───────┘                                         │
+└──────────────────────┼─────────────────────────────────────────────────┘
+                       │
+           ┌───────────┴───────────┐
+           │  Write to TimescaleDB │
+           │  Push alerts via WS   │
+           └───────────────────────┘
+                       ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│              LAYER 5 — ALERTING & NOTIFICATION                          │
+│                                                                         │
+│  CDI Thresholds:                                                        │
+│  Critical (>=70)  → DBT Transfer + Loan Moratorium + SMS               │
+│  High (50-69)     → Dashboard Alert + Email + This-week Visit          │
+│  Medium (30-49)   → Dashboard Highlight + Monitoring                   │
+│  Low (<30)        → Routine Monitoring                                 │
+│                                                                         │
+│  • WebSocket push → Dashboard real-time alert panel                    │
+│  • PDF report generation → A4 report with SHAP + trend + actions       │
+│  • Daily snapshots → JSON state capture for history replay             │
+│  • Bhashini API → Hindi/Marathi alert text generation                  │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Data Flow
 
 1. **Data Ingestion** — Go service fetches govt APIs (AgMarknet, IMD, NASA) via 5-goroutine worker pool on cron schedule
-2. **CDI Computation** — Django ML API fetches metrics, runs ensemble model, computes SHAP values, stores CDIRecords
+2. **CDI Computation** — Django ML API fetches metrics, runs ensemble model (RF+XGB+LR), computes SHAP values, stores CDIRecords
 3. **Dashboard Visualization** — React polls REST API, renders Leaflet heatmap, displays SHAP breakdown
 4. **Notification Pipeline** — Click "Send" → Django renders A4 PDF via WeasyPrint → saves to MEDIA_ROOT → creates Notification record
 5. **History Snapshots** — Daily snapshots serialize full CDI + alerts state → stored in CDISnapshot → replay any date
