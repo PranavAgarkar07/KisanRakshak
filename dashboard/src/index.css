@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100 font-mono;
+    margin: 0;
+    padding: 0;
+  }
+
+  .light body {
+    @apply bg-slate-50 text-slate-900;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #1e293b;
+  }
+
+  .light ::-webkit-scrollbar-track {
+    background: #e2e8f0;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 3px;
+  }
+
+  .light ::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+  }
+
+  .light ::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #475569 #1e293b;
+  }
+
+  .light .scrollbar-thin {
+    scrollbar-color: #94a3b8 #e2e8f0;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.district-tooltip {
+  background: #1e293b !important;
+  border: 1px solid #475569 !important;
+  color: #e2e8f0 !important;
+  font-family: 'JetBrains Mono', monospace !important;
+  font-size: 12px !important;
+  padding: 8px 12px !important;
+  border-radius: 4px !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5) !important;
+}
+
+.light .district-tooltip {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1) !important;
+}
+
+.district-tooltip::before {
+  border-top-color: #475569 !important;
+}
+
+.light .district-tooltip::before {
+  border-top-color: #e2e8f0 !important;
+}
+
+.leaflet-tile-pane {
+  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+}
+
+.light .leaflet-tile-pane {
+  filter: none;
+}
+
+.leaflet-container {
+  background: #0f172a;
+}
+
+.light .leaflet-container {
+  background: #f1f5f9;
+}
+
+.leaflet-control-zoom {
+  display: none;
+}
+
+@keyframes pulse-loading {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.animate-pulse-slow {
+  animation: pulse-loading 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+
+.bg-alert-critical { background-color: #dc2626; }
+.bg-alert-high { background-color: #ea580c; }
+.bg-alert-medium { background-color: #ca8a04; }
+.bg-alert-low { background-color: #16a34a; }
+
+.light .bg-slate-950 { background-color: #f8fafc !important; }
+.light .bg-slate-950\/90 { background-color: #f8fafc !important; }
+.light .bg-slate-900 { background-color: #ffffff !important; }
+.light .bg-slate-900\/90 { background-color: #ffffff !important; }
+.light .bg-slate-900\/50 { background-color: #ffffff !important; }
+.light .bg-slate-800 { background-color: #f1f5f9 !important; }
+.light .bg-slate-800\/50 { background-color: #f8fafc !important; }
+.light .text-slate-100 { color: #0f172a !important; }
+.light .text-slate-200 { color: #1e293b !important; }
+.light .text-slate-300 { color: #334155 !important; }
+.light .text-slate-400 { color: #475569 !important; }
+.light .text-slate-500 { color: #64748b !important; }
+.light .text-slate-600 { color: #94a3b8 !important; }
+.light .border-slate-600 { border-color: #cbd5e1 !important; }
+.light .border-slate-700 { border-color: #e2e8f0 !important; }
+.light .border-slate-800 { border-color: #f1f5f9 !important; }
+.light .hover\:bg-slate-800\/50:hover { background-color: #f1f5f9 !important; }
+.light .ring-slate-700 { --tw-ring-color: #e2e8f0 !important; }
+.light .divide-slate-700 > :not([hidden]) ~ :not([hidden]) { border-color: #e2e8f0 !important; }
+
+.light select,
+.light input,
+.light textarea {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #e2e8f0;
+}
+
+.light .bg-slate-900,
+.light .bg-slate-800:not(.leaflet-control-zoom) {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+}
+
+.light header {
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06);
+}

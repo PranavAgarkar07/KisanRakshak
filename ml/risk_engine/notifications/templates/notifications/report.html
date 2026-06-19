@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 20mm 15mm; }
+  body { font-family: 'DejaVu Sans', sans-serif; font-size: 10pt; color: #1e293b; line-height: 1.5; }
+  .header { border-bottom: 3px solid {{ alert_color }}; padding-bottom: 10px; margin-bottom: 15px; }
+  .header h1 { font-size: 18pt; margin: 0; color: #0f172a; }
+  .header .subtitle { font-size: 8pt; color: #64748b; }
+  .report-id { font-size: 7pt; color: #94a3b8; text-align: right; }
+  .alert-badge {
+    display: inline-block; padding: 4px 12px; border-radius: 4px;
+    font-weight: bold; font-size: 11pt; color: white;
+    background: {% if alert_level == 'CRITICAL' %}#dc2626{% elif alert_level == 'HIGH' %}#ea580c{% elif alert_level == 'MEDIUM' %}#ca8a04{% else %}#16a34a{% endif %};
+  }
+  .score { font-size: 28pt; font-weight: bold; margin: 5px 0; }
+  .trend { font-size: 9pt; }
+  .section { margin: 12px 0; }
+  .section-title { font-size: 10pt; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #475569; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+  th { background: #f1f5f9; text-align: left; padding: 4px 6px; border: 1px solid #e2e8f0; font-size: 7.5pt; text-transform: uppercase; color: #64748b; }
+  td { padding: 4px 6px; border: 1px solid #e2e8f0; }
+  .bar-container { background: #f1f5f9; height: 14px; border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .recommendation { padding: 6px 8px; margin: 4px 0; border-left: 3px solid {{ alert_color }}; background: #f8fafc; font-size: 8.5pt; }
+  .rec-priority { font-size: 7pt; color: #64748b; }
+  .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 7pt; color: #94a3b8; text-align: center; }
+  .critical { color: #dc2626; }
+  .high { color: #ea580c; }
+  .medium { color: #ca8a04; }
+  .low { color: #16a34a; }
+</style>
+</head>
+<body>
+<div class="header">
+  <table style="border:none;"><tr style="border:none;">
+    <td style="border:none;width:70%;">
+      <h1 style="font-size:16pt;display:flex;align-items:center;gap:8px;">KISANRAKSHAK</h1>
+      <div class="subtitle">Farmer Distress Early Warning System — Distress Alert Report</div>
+    </td>
+    <td style="border:none;width:30%;text-align:right;" class="report-id">
+      {{ report_id }}<br>
+      {{ generated_at }}
+    </td>
+  </tr></table>
+</div>
+
+<div class="section">
+  <table><tr>
+    <td style="width:60%;border:none;">
+      <div style="font-size:14pt;font-weight:bold;">{{ district_name }}</div>
+      <div style="font-size:8pt;color:#64748b;">{{ state }} • District ID: {{ district_id }}</div>
+    </td>
+    <td style="width:40%;text-align:right;border:none;">
+      <span class="alert-badge">{{ alert_level }}</span>
+    </td>
+  </tr></table>
+  <div class="score">{{ cdi_score }} <span style="font-size:11pt;font-weight:normal;color:#64748b;">CDI</span></div>
+  <div class="trend">{{ trend_symbol }} {{ trend_pct }}% {{ trend_label }} from previous period</div>
+</div>
+
+<div class="section">
+  <div class="section-title">Risk Contribution Breakdown</div>
+  <table>
+    <tr><th>Factor</th><th>Weight</th><th>Value</th><th>Contribution</th></tr>
+    {% for f in feature_chart %}
+    <tr>
+      <td>{{ f.name }}</td>
+      <td><div class="bar-container"><div class="bar-fill" style="width:{{ f.width_pct }}%;background:{% if f.width_pct > 30 %}#dc2626{% elif f.width_pct > 20 %}#ea580c{% else %}#ca8a04{% endif %};"></div></div></td>
+      <td>{{ f.display }}</td>
+      <td>{{ f.value }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="section">
+  <div class="section-title">CDI Trend (Last 30 Days)</div>
+  <table>
+    <tr>
+      {% for t in trend_data %}
+      <td style="text-align:center;font-size:6.5pt;padding:2px;{% if t.alert_level == 'critical' %}background:#fef2f2{% elif t.alert_level == 'high' %}background:#fff7ed{% elif t.alert_level == 'medium' %}background:#fefce8{% else %}background:#f0fdf4{% endif %}">
+        <div style="font-size:9pt;font-weight:bold;" class="{{ t.alert_level }}">{{ t.cdi_score|floatformat:0 }}</div>
+        <div>{{ t.date }}</div>
+      </td>
+      {% endfor %}
+    </tr>
+  </table>
+</div>
+
+<div class="section">
+  <div class="section-title">Feature Metrics</div>
+  <table>
+    <tr><th>Metric</th><th>Current Value</th><th>Baseline</th></tr>
+    {% for m in metrics %}
+    <tr><td>{{ m.metric }}</td><td>{{ m.current }}</td><td>{{ m.baseline }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="section">
+  <div class="section-title">District Rankings (Top 10)</div>
+  <table>
+    <tr><th>Rank</th><th>District</th><th>CDI Score</th><th>Level</th><th>Trend</th></tr>
+    {% for r in rankings %}
+    <tr>
+      <td>#{{ r.rank }}</td>
+      <td>{{ r.district_name }}</td>
+      <td>{{ r.cdi_score }}</td>
+      <td class="{{ r.alert_level }}">{{ r.alert_level|upper }}</td>
+      <td>{{ r.trend }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="section">
+  <div class="section-title">Recommended Actions</div>
+  {% for rec in recommendations %}
+  <div class="recommendation">
+    <strong>{{ rec.action }}</strong><br>
+    {{ rec.detail }}<br>
+    <span class="rec-priority">Priority: {{ rec.priority }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="section">
+  <div class="section-title">Recipients Notified</div>
+  <table>
+    <tr><th>Name</th><th>Designation</th><th>Contact</th></tr>
+    {% for r in recipients %}
+    <tr><td>{{ r.name }}</td><td>{{ r.designation }}</td><td>{{ r.email }}{% if r.phone %} | {{ r.phone }}{% endif %}</td></tr>
+    {% empty %}
+    <tr><td colspan="3" style="text-align:center;color:#94a3b8;">No recipients registered</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="footer">
+  KisanRakshak v1.0 — Auto-generated alert. This is a system-generated report.<br>
+  {{ district_name }} District Emergency Operations Centre — Contact: collector.{{ district_id }}@example.in | Phone: 1800-000-0000
+</div>
+</body>
+</html>
